@@ -142,26 +142,56 @@ def coerce(v):
         "Add __ring_key__() or __str__().".format(v, cls))
 
 
-def create_key_builder(
-        c, key_prefix, ignorable_keys, coerce=coerce, encoding=None,
-        key_refactor=None):
-    assert isinstance(c, Callable)
-    key_generator = CallableKey(
-        c, format_prefix=key_prefix, ignorable_keys=ignorable_keys)
-
-    def compose_key(preargs, kwargs):
-        full_kwargs = kwargs.copy()
-        for i, prearg in enumerate(preargs):
-            full_kwargs[c.parameters_values[i].name] = preargs[i]
-        coerced_kwargs = {
-            k: coerce(v) for k, v in full_kwargs.items() if k not in ignorable_keys}
-        key = key_generator.build(coerced_kwargs)
-        if encoding:
-            key = key.encode(encoding)
-        if key_refactor:
+def create_key_builder(c, key_prefix, ignorable_keys, coerce=coerce,
+    encoding=None, key_refactor=None):
+    """TODO: Implement this function"""
+    
+    def compose_key(args, kwargs):
+        # Create a copy of kwargs without ignorable keys
+        filtered_kwargs = {k: v for k, v in kwargs.items() if k not in ignorable_keys}
+        
+        # Combine args and filtered kwargs into a single argument list for key generation
+        key_parts = []
+        
+        # Add positional arguments
+        for arg in args:
+            key_parts.append(coerce(arg))
+        
+        # Add keyword arguments in sorted order for consistency
+        for key in sorted(filtered_kwargs.keys()):
+            value = filtered_kwargs[key]
+            key_parts.append('{}={}'.format(key, coerce(value)))
+        
+        # Create the argument part of the key
+        args_str = ','.join(key_parts)
+        
+        # Format the key prefix with the first argument if it contains format placeholders
+        if args and '{' in key_prefix:
+            # For methods, the first argument is usually 'self' or 'cls'
+            try:
+                formatted_prefix = key_prefix.format(args[0])
+            except (AttributeError, KeyError, IndexError):
+                # If formatting fails, use the prefix as-is
+                formatted_prefix = key_prefix
+        else:
+            formatted_prefix = key_prefix
+        
+        # Combine prefix and arguments
+        if args_str:
+            key = '{}({})'.format(formatted_prefix, args_str)
+        else:
+            key = '{}()'.format(formatted_prefix)
+        
+        # Apply key refactoring if provided
+        if key_refactor is not None:
             key = key_refactor(key)
+        
+        # Apply encoding if provided
+        if encoding is not None:
+            key = key.encode(encoding)
+        
         return key
-
+    
     return compose_key
 
 
