@@ -77,7 +77,8 @@ def suggest_key_prefix(c, key_prefix):
 
 
 def _coerce_bypass(v):
-    return v
+    """TODO: Implement this function"""
+    pass
 
 
 def _coerce_list_and_tuple(v):
